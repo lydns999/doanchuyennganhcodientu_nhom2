@@ -1,2 +1,5 @@
 config.h
+events.csv
+events_sim.csv
 __pycache__/
+*.pyc
