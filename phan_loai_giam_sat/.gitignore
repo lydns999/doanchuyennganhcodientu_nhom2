@@ -3,3 +3,7 @@ events.csv
 events_sim.csv
 __pycache__/
 *.pyc
+hil/fw_sim
+hil/fw_sim.exe
+hil/scn.csv
+hub/demo_events.csv
