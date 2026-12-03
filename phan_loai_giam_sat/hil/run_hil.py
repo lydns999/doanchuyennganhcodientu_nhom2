@@ -6,8 +6,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from sorting_hub import Hub, make_line, wilson
 
 PIN_E3F, PIN_LJ = 32, 33          # NPN: ON = muc 0 (LOW)
+PIN_SOL_EN = 18                   # chan xung solenoid (xem esp32/bench_classifier/pins.h)
 
-def build_scenario(n, v, d_mm, l_mm, p_al, bounce, glitch_per_s, seed, kick=False):
+def build_scenario(n, v, d_mm, l_mm, p_al, bounce, glitch_per_s, seed, kick=False, gap=(3500, 5500)):
     """Tra ve (danh sach dong kich ban, danh sach dap an, tong ms). v mm/s, d_mm khoang cach E3F-LJ."""
     rng = random.Random(seed); ev = []; truth = []; wins = []
     def sw(t, pin, on):                       # doi muc co bounce o canh
@@ -17,12 +18,13 @@ def build_scenario(n, v, d_mm, l_mm, p_al, bounce, glitch_per_s, seed, kick=Fals
                 ev.append((t, pin, 1 - lvl)); t += rng.randint(1, 2)
                 ev.append((t, pin, lvl)); t += rng.randint(1, 2)
         ev.append((t, pin, lvl))
+    ev.append((0, "SER", make_line("CMD,START")))        # bang dang chay
     if kick: ev.append((0, "SER", make_line("CFG,KICK,1")))
     ev.append((0, PIN_E3F, 1)); ev.append((0, PIN_LJ, 1))
     t = 1000
     mats = [("thep", True, 1.0)] * 4 + [("nhom", True, p_al)] * 2 + [("nhua", False, 0)] * 2 + [("go", False, 0)] * 2
     for i in range(n):
-        t += rng.randint(3500, 5500)
+        t += rng.randint(*gap)
         name, is_metal, p_det = rng.choice(mats)
         dur = int(l_mm / v * 1000); off = int(d_mm / v * 1000)
         sw(t, PIN_E3F, True); sw(t + dur, PIN_E3F, False)
@@ -47,7 +49,7 @@ def run(label, **kw):
     hub = Hub(os.devnull); items = []; kicks = 0
     from sorting_hub import parse_line
     for ln in out.splitlines():
-        if ln.startswith("#PIN") and ln.split(",")[2] == "1": kicks += 1
+        if ln.startswith("#PIN") and ln.split(",")[1] == str(PIN_SOL_EN) and ln.split(",")[2] == "1": kicks += 1
         r = parse_line(ln) if ln.startswith("$") else None
         if r and r[0] == "ITEM":
             hub.feed(ln); items.append((r[1][1], int(r[1][4])))
@@ -61,7 +63,7 @@ def run(label, **kw):
     extra = len(items) - len(used)
     lo, hi = wilson(ok, n)
     print(f"{label:<40} dung={ok:3d}/{n} ({ok/n*100:5.1f}%) CI95 {lo*100:4.1f}-{hi*100:4.1f}%  bo sot={miss:2d} ITEM thua={extra:2d}"
-          + (f" xung gat={kicks}" if kw.get('kick') else ""))
+          + (f" xung day={kicks}/{sum(1 for x in truth if x[0]=='M')} kim loai" if kw.get('kick') else ""))
     got = items
     return per, got, truth
 
@@ -76,7 +78,8 @@ if __name__ == "__main__":
     run("6b. Hai cam bien lech 80 mm", **{**B, "d_mm": 80})
     run("7. Vat ngan 15 mm (toc do 150)", **{**B, "l_mm": 15})
     run("7b. Nhieu manh 10/s", **{**B, "glitch_per_s": 10.0})
-    per, got, truth = run("8. Bat gat (kiem tra xung)", **{**B, "kick": True})
+    per, got, truth = run("8. Bat day (kiem tra xung)", **{**B, "kick": True})
+    run("9. Bat day, vat cach nhau 0,8-1,5 s", **{**B, "kick": True, "gap": (800, 1500)})
     print("\nChi tiet theo vat lieu (kich ban 3, nhom 70%):")
     per, got, truth = run("   (chay lai)", **{**B, "p_al": 0.7})
     for m, (c, t) in sorted(per.items()): print(f"   {m:<6} dung {c}/{t} = {c/t*100:.0f}%")
