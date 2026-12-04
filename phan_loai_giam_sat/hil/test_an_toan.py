@@ -8,7 +8,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from sorting_hub import make_line, parse_line
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-INO = os.path.join(HERE, "..", "esp32", "bench_classifier", "bench_classifier.ino")
+# Mac dinh kiem thu firmware bench_classifier; dat bien moi truong FIRMWARE=esp32all de kiem thu ban gop.
+FW = os.environ.get("FIRMWARE", "bench_classifier")
+INO = os.path.join(HERE, "..", "esp32", FW, FW + ".ino")
 E3F, LJ, ESTOP = 32, 33, 27
 MEN, IN1, IN2, SEN, SIN = 25, 26, 13, 18, 19
 LG, LY, LR, BZ = 16, 17, 4, 23
@@ -213,6 +215,19 @@ def test_den_san_sang(exe):
     ok("den xanh: nhap nhay khi san sang, sang lien tuc khi chay")
 
 
+def test_camera_canh_bao_w(exe):
+    sc = [cam(300, "S"), cmd(400, "START")]
+    sc += [cam(t, "S") for t in range(500, 1100, 200)]
+    sc += [cam(t, "W") for t in range(1100, 2100, 200)]                # W: vung canh bao, van chay, den vang
+    sc += [cam(t, "D") for t in range(2100, 2500, 200)]                # D: nguy hiem, dung
+    r = Run(exe, sc, 3200)
+    assert r.pin(MEN, 900) == 1, "dang chay voi S"
+    assert r.pin(MEN, 1800) == 1 and r.stat(1900)["run"] == 1, "camera W: van chay"
+    assert r.pin(LY, 1800) == 1, "camera W: den vang sang"
+    assert r.pin(MEN, 2800) == 0 and r.pin(LR, 2800) == 1, "camera D: dung, den do"
+    ok("camera W: van chay + den vang; D: dung + den do")
+
+
 if __name__ == "__main__":
     exe0 = build("fw_test0")
     exe1 = build("fw_test1", ["CAM_REQUIRED=1"])
@@ -223,6 +238,8 @@ if __name__ == "__main__":
         f(exe0)
     print("Firmware CAM_REQUIRED=1:")
     test_camera_bat_buoc(exe1)
+    if FW == "esp32all":                      # trang thai W chi co trong ban gop
+        test_camera_canh_bao_w(exe1)
     for f in ("fw_test0", "fw_test1", "scn_an_toan.csv"):
         try: os.remove(os.path.join(HERE, f))
         except OSError: pass
