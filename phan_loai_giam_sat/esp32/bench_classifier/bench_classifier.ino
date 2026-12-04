@@ -63,7 +63,7 @@ static void outPin(int p, bool v) {
 // ---- Chong doi cho cam bien ----
 struct Deb {
   int pin; bool raw, state; uint32_t tChange;
-  void begin(int p) { pin = p; pinMode(p, INPUT_PULLUP); raw = state = false; tChange = 0; }
+  void begin(int p) { pin = p; pinMode(p, SENSOR_PIN_MODE); raw = state = false; tChange = 0; }
   bool update(uint32_t now) {            // true neu trang thai doi
     bool r = (digitalRead(pin) == LOW);  // LOW = cam bien ON (NPN)
     if (r != raw) { raw = r; tChange = now; }

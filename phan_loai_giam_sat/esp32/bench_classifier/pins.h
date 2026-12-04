@@ -2,7 +2,14 @@
 // Mach: ESP32 -> L298N #1 (dong co + solenoid), L298N #2 (3 den + coi), 2 cam bien NPN, nut dung khan.
 #pragma once
 
-// ---- Cam bien (NPN 24V, ON = keo ve 0V; ESP32 dung INPUT_PULLUP) ----
+// ---- Cam bien (NPN 24V, ON = keo ve 0V) ----
+// Cam bien cua ban co dien tro keo len ben trong: luc khong co vat dau ra ~22V, co vat ~0V (muc THAP = co vat).
+// Dau ra 22V KHONG duoc noi thang vao ESP32: dung cau chia ap 68k (tu day den) + 10k (xuong GND), xem docs/so_do_dau_noi.md.
+// Sau cau chia ap thi chan ESP32 dung INPUT (khong keo len trong). Cam bien NPN open-collector tran (khong keo len)
+// noi thang duoc thi doi thanh INPUT_PULLUP.
+#ifndef SENSOR_PIN_MODE
+#define SENSOR_PIN_MODE INPUT
+#endif
 const int PIN_E3F   = 32;   // E3F-DS30C4: phat hien vat
 const int PIN_LJ    = 33;   // LJ12A3-4-Z/BX: phat hien kim loai
 
