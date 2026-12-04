@@ -20,3 +20,7 @@ va test_an_toan.py dung cac so chan o dau file; doi chan o pins.h thi doi theo o
 Gioi han: chi kiem tra logic, khong mo hinh duoc dien, do nhay that cua cam bien, hinh hoc chum tia, nhiem tu cua cuon day.
 Phan Wi-Fi (wifi_link.h) khong chay trong mo phong; mo phong dung cong Serial gia.
 Gia dinh khi do chinh xac: vat cach nhau du xa de LJ12A3 chi thay vat dang xet.
+
+Ban gop (esp32/esp32all/esp32all.ino): kiem thu bang  set FIRMWARE=esp32all  roi  python test_an_toan.py   (Windows)
+                                                       FIRMWARE=esp32all python3 test_an_toan.py        (Linux/macOS)
+Ban gop co them ca "camera W" (14 ca). Phan nhan UDP that (wifi_link.h) chi kiem tra cu phap, chua chay tren ESP32.

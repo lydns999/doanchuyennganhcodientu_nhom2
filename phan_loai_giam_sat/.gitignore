@@ -10,3 +10,4 @@ hub/demo_events.csv
 hil/scn_an_toan.csv
 hil/fw_test*
 esp32/bench_classifier/config.h
+esp32/esp32all/config.h
