@@ -16,7 +16,7 @@
 #include "config.h"
 
 // ---- Chan va tham so ----
-const int PIN_E3F = 32;               // NPN thuong ho: co vat -> muc LOW; dung dien tro keo len ben trong ESP32
+const int PIN_E3F = 32;               // cam bien NPN co tro keo len 24V: qua cau chia ap 68k/10k; co vat -> muc LOW
 const int ACTIVE_LEVEL = LOW;
 const uint32_t DEBOUNCE_MS = 10;      // loc nhieu: trang thai phai on dinh tu ngan nay
 const uint32_t MIN_GAP_MS = 150;      // hai lan bat gan hon ngan nay chi tinh la 1 vat
@@ -64,7 +64,7 @@ void taskMang(void*) {
 
 void setup() {
   Serial.begin(115200);
-  pinMode(PIN_E3F, INPUT_PULLUP);
+  pinMode(PIN_E3F, INPUT);              // da co cau chia ap ben ngoai (xem docs/so_do_dau_noi.md)
   raw = state = (digitalRead(PIN_E3F) == ACTIVE_LEVEL);
   tRaw = millis();
   WiFi.mode(WIFI_STA);

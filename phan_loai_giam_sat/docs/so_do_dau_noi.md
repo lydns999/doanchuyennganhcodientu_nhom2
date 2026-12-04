@@ -6,8 +6,8 @@ Chân ESP32 gom trong `esp32/bench_classifier/pins.h`. Đổi dây thì chỉ s�
 
 | Chức năng | GPIO | Nối với | Ghi chú |
 |---|---|---|---|
-| E3F | 32 | Dây tín hiệu (đen) của E3F-DS30C4 | `INPUT_PULLUP`; ON kéo xuống 0V |
-| LJ12A3 | 33 | Dây tín hiệu của LJ12A3-4-Z/BX | như trên |
+| E3F | 32 | Dây đen của E3F-DS30C4, **qua cầu chia áp** (xem mục Cảm biến) | Có vật = mức thấp |
+| LJ12A3 | 33 | Dây đen của LJ12A3-4-Z/BX, **qua cầu chia áp** | Có kim loại = mức thấp |
 | Dừng khẩn | 27 | Tiếp điểm NO của LA38, đầu kia xuống GND | Bấm nút = mức thấp. Khi nâng lên dùng rơ-le thì đổi `ESTOP_ACTIVE_LEVEL` |
 | Động cơ ENA | 25 | L298N #1, chân ENA (PWM 5 kHz) | Rút jumper ENA |
 | Động cơ IN1, IN2 | 26, 13 | L298N #1, IN1, IN2 | |
@@ -35,6 +35,24 @@ GND chung: nguồn 24V, ESP32, hai L298N, hai cảm biến.
 - Động cơ nối OUT1, OUT2. Solenoid nối OUT3, OUT4 (một chiều: gắn thêm diode 1N4007 song song cuộn, vạch bạc về phía +).
 - Nút dừng khẩn cắt nguồn L298N #1 bằng tiếp điểm NC. Đây là đường an toàn thật, không đi qua ESP32.
 - Nút dừng khẩn tạm thời cắt thẳng dòng động cơ (dưới khoảng 1,5A). Khi có rơ-le 24V, cho tiếp điểm NC của nút nối tiếp **cuộn rơ-le**, tiếp điểm rơ-le cắt nguồn L298N #1.
+
+## Cảm biến có điện trở kéo lên bên trong (loại của dự án)
+
+Đo thực tế cả hai cảm biến (E3F-DS30C4 và LJ12A3-4-Z/BX): có vật thì dây đen về 0V, không có vật thì khoảng 22 đến 24V. Nghĩa là đầu ra là NPN có điện trở kéo lên +24V ngay trong cảm biến. Mức logic đúng như thiết kế (thấp = có vật), nhưng lúc rảnh trên dây có 22V, nên **không nối thẳng vào GPIO**.
+
+```
+Dây đen ──[ 68 kΩ ]──┬── GPIO32 (hoặc GPIO33)
+                     │
+                  [ 10 kΩ ]
+                     │
+                    GND
+```
+
+- Lúc rảnh chân GPIO nhận khoảng 2,8V (mức cao), lúc có vật về 0V (mức thấp). Firmware dùng `INPUT` (`SENSOR_PIN_MODE` trong `pins.h`), không bật kéo lên trong.
+- **Đo trước khi cắm vào ESP32:** nối cầu chia áp vào dây đen, đo giữa điểm giữa hai điện trở và GND lúc không có vật. Kết quả phải trong khoảng 2,6V đến 3,3V.
+  - Dưới 2,6V (điện trở kéo lên bên trong lớn): đổi 68 kΩ thành 47 kΩ.
+  - Trên 3,3V (điện trở kéo lên nhỏ): đổi 68 kΩ thành 100 kΩ.
+- Làm cầu chia áp giống hệt cho cả hai cảm biến (E3F vào GPIO32, LJ12A3 vào GPIO33). Mỗi cầu đo riêng trước khi cắm vào ESP32.
 
 ## An toàn khi đấu và khi nạp code
 

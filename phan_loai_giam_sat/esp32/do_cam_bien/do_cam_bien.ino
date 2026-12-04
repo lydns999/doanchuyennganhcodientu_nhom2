@@ -13,7 +13,10 @@
 #include <Arduino.h>
 
 // ---- Chan va kieu noi (chinh o day neu doi day) ----
-const int PIN_E3F = 32;   // NPN 3 day: co vat -> keo xuong muc LOW; tro keo len 3V3 10k
+// Hai cam bien deu la NPN co dien tro keo len ben trong: khong co vat -> dau ra ~24V, co vat -> ~0V.
+// KHONG noi thang vao ESP32. Moi cam bien qua cau chia ap: day den -> 68k -> GPIO -> 10k -> GND
+// (xem docs/so_do_dau_noi.md). Sau cau chia ap: khong vat ~3V (HIGH), co vat 0V (LOW).
+const int PIN_E3F = 32;
 const int PIN_LJ  = 33;
 const int ACTIVE_LEVEL = LOW;   // muc doc duoc khi cam bien "bat"
 
@@ -25,7 +28,7 @@ struct Sensor {
   bool raw, state;      // state = true khi cam bien dang bat
   uint32_t tRaw, tOn;
   void begin() {
-    pinMode(pin, INPUT_PULLUP);              // da co tro keo len ngoai; neu khong co: doi thanh INPUT_PULLUP khi thu tren ban
+    pinMode(pin, INPUT);                     // cau chia ap da dua muc ve 0-3V; khong bat tro keo len trong cua ESP32
     raw = state = (digitalRead(pin) == ACTIVE_LEVEL);
     tRaw = tOn = millis();
   }
