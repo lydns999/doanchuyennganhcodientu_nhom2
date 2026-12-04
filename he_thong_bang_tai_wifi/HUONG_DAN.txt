@@ -1,0 +1,9 @@
+HỆ THỐNG GIÁM SÁT BĂNG TẢI QUA CAMERA VÀ WI-FI
+
+1. Giải nén. Mở bangtai_camera/bangtai_camera.ino trong Arduino IDE, chọn board ESP32 và cổng COM, rồi nạp. Các GPIO của pins.h đã nằm trong sketch. Cổng UDP camera là 42170.
+2. Trên Windows, trong thư mục vừa giải nén, chạy python -m pip install ultralytics opencv-python numpy khi laptop có Internet. Đặt file trọng số yolov8n.pt đang dùng cạnh camera_wifi.py trước khi chuyển mạng. Với trọng số COCO mặc định, lớp 0 là người. Nếu dùng model tự huấn luyện, đặt MODEL_PATH và TARGET_CLASSES theo model đó.
+3. Mở Serial Monitor, chọn 115200 và Newline, nhấn EN trên ESP32 để xem IP. Kết nối laptop vào Wi-Fi BangTai-ESP32, mật khẩu BangTaiCam24. Chạy python camera_wifi.py rồi nhập IP ESP32. CAM_INDEX mặc định là 1; nếu webcam không mở, thử 0.
+4. zones.json ban đầu trống. Nhấn d, chọn ít nhất 3 đỉnh, nhấn Enter để lưu vùng nguy hiểm. Dùng w tương tự để thêm vùng cảnh báo. Chưa có vùng D thì camera gửi D.
+5. Thử logic khi đã ngắt nguồn động cơ. Khi camera báo S, gửi $CMD,START*26 bằng Serial Monitor. Quan sát trường run trong $STAT,ms,cntM,cntN,kick,run,estop,fault. W bật đèn vàng. D, nút dừng khẩn hoặc quá 1 giây thiếu bản tin camera hợp lệ làm mất lệnh chạy. Khi vùng an toàn trở lại cần gửi START mới. Nếu webcam thực tế có tốc độ xử lý dưới 1 khung/giây, kiểm tra hiệu năng trước khi chạy băng tải.
+6. ENA = GPIO25, IN1 = GPIO26, IN2 = GPIO13. E3F = GPIO32, LJ = GPIO33, nút dừng khẩn = GPIO27. Cơ cấu đẩy mặc định tắt.
+7. Nếu dùng server.py và giao diện cũ, dùng chúng từ dự án gốc. Điền SERVER_IP và SERVER_PORT theo máy chạy server. Nếu dùng router, điền thêm WIFI_SSID và WIFI_PASS. Chế độ Wi-Fi trực tiếp + Serial Monitor chạy được với SERVER_IP để trống.
