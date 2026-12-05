@@ -89,7 +89,7 @@ main{flex:1;min-height:0;position:relative}
 .row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:8px 10px;background:var(--face);border:1px solid var(--edge);border-radius:8px}
 .row .k{color:var(--muted);font-size:13px} .row .v{font-weight:650;text-align:right}
 .bigstate{font-size:clamp(22px,3.3vh,34px);font-weight:700;line-height:1.05}
-.bigstate[data-s="SAFE"]{color:var(--green)} .bigstate[data-s="DANGER"]{color:var(--red)} .bigstate[data-s="WARNING"],.bigstate[data-s="STALE"],.bigstate[data-s="NONE"]{color:var(--amber)}
+.bigstate[data-s="SAFE"]{color:var(--green)} .bigstate[data-s="DANGER"]{color:var(--red)} .bigstate[data-s="STALE"],.bigstate[data-s="NONE"]{color:var(--amber)}
 .sub{color:var(--muted);font-size:13px}
 
 /* băng chuyền */
@@ -272,7 +272,7 @@ pre{margin:0;padding:10px 12px;background:var(--screen);color:var(--screen-ink);
       <div class="col cam">
         <div class="unit">
           <div class="plate"><span>Camera AI</span><small id="camNote">Hình minh họa</small></div>
-          <div class="screen" id="camOpen" role="button" tabindex="0" aria-label="Phóng to camera và vẽ vùng" title="Phóng to camera và vẽ vùng"><canvas id="cam"></canvas><img id="liveCam" alt="Hình camera băng tải" hidden style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#10181c"><div class="camtag"><b>Vùng nguy hiểm</b> <span id="camZone">đang theo dõi</span></div></div>
+          <div class="screen"><canvas id="cam"></canvas><div class="camtag"><b>Vùng nguy hiểm</b> <span id="camZone">đang theo dõi</span></div></div>
         </div>
         <div class="unit">
           <div class="plate"><span>Vùng an toàn</span><small id="zoneSince"></small></div>
@@ -415,7 +415,7 @@ pre{margin:0;padding:10px 12px;background:var(--screen);color:var(--screen-ink);
             <dl class="kv">
               <dt>Nguồn dữ liệu</dt><dd id="kMode">-</dd>
               <dt>ESP32</dt><dd id="kEsp">-</dd>
-              <dt>Camera AI (S / W / D)</dt><dd id="kAi">-</dd>
+              <dt>Camera AI (D hoặc S)</dt><dd id="kAi">-</dd>
               <dt>Nút dừng khẩn</dt><dd id="kEst">-</dd>
               <dt>Băng chuyền</dt><dd id="kRun">-</dd>
               <dt>Bản tin lỗi checksum</dt><dd id="kBad">0</dd>
@@ -432,7 +432,13 @@ pre{margin:0;padding:10px 12px;background:var(--screen);color:var(--screen-ink);
         </div>
         <div class="unit"><div class="plate"><span>Gửi trạng thái từ chương trình camera</span></div>
           <div class="paper">
-            <div class="note">Chạy camera_wifi.py trên laptop. Camera gửi hình và trạng thái S/W/D đến dashboard, đồng thời gửi trạng thái qua UDP tới ESP32.</div>
+            <div class="note">Chương trình camera ghi ký tự D (nguy hiểm) hoặc S (an toàn). Một cổng COM chỉ một chương trình mở được, nên để bảng này nhận trạng thái, thêm vào vòng lặp của chương trình camera:</div>
+<pre>import requests
+try:
+    requests.post("http://localhost:8000/api/ai",
+                  data=b"D" if danger else b"S", timeout=0.05)
+except Exception:
+    pass</pre>
             <div class="note">Quá 1 giây không có ký tự nào, bảng báo Mất tín hiệu camera và xem như nguy hiểm.</div>
             <div class="note"><b>Giới hạn:</b> bảng này chỉ hiển thị, ghi dữ liệu và gửi yêu cầu START, STOP, RESET. Nút dừng khẩn thật là nút cứng, và ESP32 phải tự kiểm tra camera và dừng khẩn trước khi chạy.</div>
           </div>
@@ -504,7 +510,6 @@ function setTab(t){
   if(S) render(S);
 }
 addEventListener("keydown",ev=>{
-  if(document.getElementById("zoneDialog")?.open) return;
   if(ev.ctrlKey||ev.metaKey||ev.altKey||["SELECT","INPUT","TEXTAREA"].includes(ev.target.tagName)) return;
   const k=ev.key.toLowerCase();
   if(k==="f"){toggleFull();return}
@@ -534,9 +539,8 @@ function todo(s){
   }
   if(ctl.estop) return ["danger","Nút dừng khẩn đang bấm.","Xoay nút để nhả. Nếu có lỗi bấm RESET, rồi bấm START."];
   if(ai==="DANGER") return ["danger","Có người trong vùng nguy hiểm.","Băng chuyền phải dừng. Chờ người rời khỏi vùng rồi bấm START."];
-  if(ai==="WARNING") return ["warn","Có đối tượng trong vùng cảnh báo.","Theo dõi camera trước khi khởi động."];
-  if(ai==="STALE") return ["warn","Mất tín hiệu camera.","Xem như nguy hiểm. Kiểm tra chương trình camera đang chạy và gửi S/W/D."];
-  if(ai==="NONE") return ["warn","Chưa nhận tín hiệu camera.","Chương trình camera cần gửi S/W/D tới dashboard (xem tab Kết nối)."];
+  if(ai==="STALE") return ["warn","Mất tín hiệu camera.","Xem như nguy hiểm. Kiểm tra chương trình camera đang chạy và gửi D hoặc S."];
+  if(ai==="NONE") return ["warn","Chưa nhận tín hiệu camera.","Chương trình camera cần gửi D hoặc S tới /api/ai (xem tab Kết nối)."];
   if(ctl.fault) return ["warn","Vật kẹt hoặc có lỗi.","Gỡ vật kẹt, bấm RESET, rồi bấm START."];
   if(ctl.run===false) return ["ok","Sẵn sàng.","Bấm START để chạy băng chuyền."];
   return ["ok",ctl.run?"Đang chạy bình thường.":"Hệ thống bình thường.",nextHint(e)];
@@ -548,16 +552,15 @@ function render(s){
   S=s;
   const ai=s.ai.state, c=s.counts, ctl=s.ctl, esp=s.esp, espOk=esp.connected;
   $("simbar").hidden=!s.simulated;
-  if (demo || s.simulated) $("camNote").textContent="Mô phỏng";
+  $("camNote").textContent="Hình minh họa";
   // đèn trên cùng
   lampc($("lESP"), espOk?"green":(esp.age!=null?"red":""));
-  lampc($("lAI"), ai==="SAFE"?"green":ai==="DANGER"?"red":(ai==="STALE"||ai==="WARNING")?"amber":"");
+  lampc($("lAI"), ai==="SAFE"?"green":ai==="DANGER"?"red":ai==="STALE"?"amber":"");
   lampc($("lEST"), ctl.estop?"red blink":(ctl.estop===false&&espOk?"green":""));
   const st=$("sysState");
   let sys=["idle","","Chưa có dữ liệu"];
   if(ai==="DANGER"||ctl.estop) sys=["danger","red",ctl.estop?"Dừng khẩn":"Nguy hiểm"];
   else if(ctl.fault&&espOk) sys=["warn","amber","Có lỗi"];
-  else if(ai==="WARNING") sys=["warn","amber","Vùng cảnh báo"];
   else if(ai==="SAFE"&&espOk) sys=["ok","green",ctl.run===true?"Đang chạy":ctl.run===false?"Sẵn sàng":"Bình thường"];
   else if(ai!=="NONE"||espOk||esp.age!=null) sys=["warn","amber","Cần kiểm tra"];
   st.dataset.s=sys[0]; lampc($("sysLamp"),sys[1]); $("sysText").textContent=sys[2];
@@ -571,11 +574,11 @@ function render(s){
   const td=todo(s); $("todo").dataset.l=td[0]; lampc($("todoL"),td[0]==="ok"?"green":td[0]==="warn"?"amber":td[0]==="danger"?"red":""); $("todoT").textContent=td[1]; $("todoD").textContent=td[2];
   // vùng an toàn
   const z=$("zState"); z.dataset.s=ai;
-  const zt={WARNING:["Cảnh báo","Có đối tượng trong vùng cảnh báo."],SAFE:["An toàn","Không có người trong vùng nguy hiểm."],DANGER:["Nguy hiểm","Có người trong vùng nguy hiểm. Băng chuyền phải dừng."],STALE:["Mất tín hiệu camera","Quá 1 giây không nhận được trạng thái. Xem như nguy hiểm."],NONE:["Chưa có tín hiệu","Chưa nhận trạng thái từ chương trình camera."]}[ai];
+  const zt={SAFE:["An toàn","Không có người trong vùng nguy hiểm."],DANGER:["Nguy hiểm","Có người trong vùng nguy hiểm. Băng chuyền phải dừng."],STALE:["Mất tín hiệu camera","Quá 1 giây không nhận được trạng thái. Xem như nguy hiểm."],NONE:["Chưa có tín hiệu","Chưa nhận trạng thái từ chương trình camera."]}[ai];
   z.textContent=zt[0]; $("zSub").textContent=zt[1];
   $("zoneSince").textContent=(ai==="SAFE"||ai==="DANGER")&&s.ai.since!=null?"giữ "+Math.floor(s.ai.since)+" giây":"";
   $("zPerson").textContent=ai==="DANGER"?"Có":ai==="SAFE"?"Không":"Chưa rõ"; lampc($("zl1"),ai==="DANGER"?"red":ai==="SAFE"?"green":"amber");
-  $("zAge").textContent=s.ai.age!=null?(s.ai.age<1?"đang nhận":"mất "+Math.floor(s.ai.age)+" giây"):"chưa có"; lampc($("zl2"),ai==="SAFE"||ai==="DANGER"?"green":(ai==="STALE"||ai==="WARNING")?"amber":"");
+  $("zAge").textContent=s.ai.age!=null?(s.ai.age<1?"đang nhận":"mất "+Math.floor(s.ai.age)+" giây"):"chưa có"; lampc($("zl2"),ai==="SAFE"||ai==="DANGER"?"green":ai==="STALE"?"amber":"");
   $("zMotor").textContent=ctl.run===true?"Đang chạy":ctl.run===false?"Đã dừng":"Chưa rõ"; lampc($("zl3"),ctl.run===true?"green":ctl.run===false?"amber":"");
   $("camZone").textContent=ai==="DANGER"?"có người":ai==="SAFE"?"trống":"không rõ";
   // băng chuyền
@@ -753,27 +756,9 @@ function frame(now){
 }
 
 /* ---------- khung camera minh họa ---------- */
-let frameURL = null;
-async function pollImage(){
-  const img = $("liveCam");
-  let next = null;
-  try {
-    if (!demo && !S?.simulated && tab==="overview" && !document.hidden && location.protocol!=="file:") {
-      const res = await fetch("/camera.jpg", {cache:"no-store", signal:AbortSignal.timeout(1200)});
-      if(res.status===200) next = URL.createObjectURL(await res.blob());
-    }
-  } catch {}
-  if(frameURL) URL.revokeObjectURL(frameURL);
-  frameURL = next;
-  img.hidden = !next;
-  if(next) img.src = next;
-  $("camNote").textContent = demo || S?.simulated ? "Mô phỏng" : next ? "Trực tiếp" : "Chờ hình camera";
-  setTimeout(pollImage, 150);
-}
-pollImage();
 const cam=$("cam"), cx=cam.getContext("2d"); let camT=0;
 function drawCam(now){
-  if(!(demo || S?.simulated)){cam.style.visibility="hidden";return} cam.style.visibility="visible"; if(tab!=="overview"||now-camT<66) return; camT=now;
+  if(tab!=="overview"||now-camT<66) return; camT=now;
   const dpr=window.devicePixelRatio||1, W=cam.clientWidth, H=cam.clientHeight;
   if(cam.width!==Math.round(W*dpr)||cam.height!==Math.round(H*dpr)){cam.width=Math.round(W*dpr);cam.height=Math.round(H*dpr)}
   cx.setTransform(dpr,0,0,dpr,0,0); cx.clearRect(0,0,W,H);
@@ -952,7 +937,7 @@ $("bCsv").onclick=()=>{ if(demo){alert("Chế độ demo không có file CSV. Ch
 function renderLink(s){
   $("kMode").textContent=modeName[s.mode]||s.mode;
   $("kEsp").textContent=s.esp.connected?"Đang gửi dữ liệu":(s.esp.age!=null?"Mất kết nối "+Math.floor(s.esp.age)+" giây":"Chưa có dữ liệu");
-  $("kAi").textContent={WARNING:"Cảnh báo (W)",SAFE:"An toàn (S)",DANGER:"Nguy hiểm (D)",STALE:"Mất tín hiệu",NONE:"Chưa có tín hiệu"}[s.ai.state];
+  $("kAi").textContent={SAFE:"An toàn (S)",DANGER:"Nguy hiểm (D)",STALE:"Mất tín hiệu",NONE:"Chưa có tín hiệu"}[s.ai.state];
   $("kEst").textContent=s.ctl.estop==null?"Firmware chưa báo":s.ctl.estop?"Đang bấm":"Đã nhả";
   $("kRun").textContent=s.ctl.run==null?"Firmware chưa báo":s.ctl.run?"Đang chạy":"Đã dừng";
   $("kBad").textContent=s.counts.bad; $("kJam").textContent=s.counts.jams; $("kUp").textContent=fmtDur(s.uptime);
@@ -1055,137 +1040,5 @@ function tickDemo(){
 buildBelt(); requestAnimationFrame(frame);
 if(location.protocol==="file:") startDemo(); else connect();
 </script>
-<dialog id="zoneDialog" aria-labelledby="zoneTitle">
-  <header><strong id="zoneTitle">Camera AI</strong><button id="zoneClose" type="button">Đóng ×</button></header>
-  <div id="zoneStage"><canvas id="zoneCanvas" hidden></canvas><span id="zoneWaiting">Chờ hình camera trực tiếp…</span></div>
-  <div class="zoneTools"><button id="drawD" type="button" aria-pressed="false">Vẽ vùng nguy hiểm</button><button id="drawW" type="button" aria-pressed="false">Vẽ vùng cảnh báo</button><button id="zoneUndo" type="button">Bỏ đỉnh cuối</button><button id="zoneSave" type="button">Lưu vùng</button></div>
-  <p id="zoneStatus" role="status"></p>
-</dialog>
-<style>
-#camOpen{cursor:zoom-in} #camOpen:focus-visible{outline:3px solid #2589c0}
-#zoneDialog{box-sizing:border-box;width:min(96vw,1350px);max-width:96vw;max-height:96dvh;padding:14px;border:1px solid #8795a2;border-radius:12px;background:#172128;color:#fff}
-#zoneDialog::backdrop{background:rgba(8,14,18,.82)}
-#zoneDialog header,.zoneTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#zoneDialog header{justify-content:space-between;margin-bottom:10px}
-#zoneStage{display:grid;place-items:center;height:clamp(160px,65dvh,850px);background:#090f13;overflow:hidden}
-#zoneCanvas{display:block;width:auto;height:auto;max-width:100%;max-height:100%;min-height:0;min-width:0;touch-action:manipulation}
-#zoneCanvas[hidden],#zoneWaiting[hidden]{display:none}
-#zoneDialog button{font:inherit;border:1px solid #687781;background:#28363f;color:white;border-radius:5px;padding:7px 12px;cursor:pointer}
-#zoneDialog button:disabled{opacity:.45;cursor:default}
-#drawD[aria-pressed=true]{background:#953a34} #drawW[aria-pressed=true]{background:#806017}
-.zoneTools{margin-top:10px} #zoneStatus{margin:8px 0 0;color:#d6e4ea}
-</style>
-<script>
-(() => {
-  const dialog = document.getElementById("zoneDialog");
-  const opener = document.getElementById("camOpen");
-  const canvas = document.getElementById("zoneCanvas");
-  const live = document.getElementById("liveCam");
-  const ctx = canvas.getContext("2d");
-  const byId = id => document.getElementById(id);
-  let kind = null, points = [], saving = false;
-  function refresh() {
-    if (!dialog.open) return;
-    const ready = !live.hidden && live.naturalWidth > 0 && live.complete;
-    // Keep the last decoded frame while its successor loads.
-    if (!live.hidden && !ready) return;
-    canvas.hidden = !ready;
-    byId("zoneWaiting").hidden = ready;
-    if (ready) {
-      if (canvas.width !== live.naturalWidth || canvas.height !== live.naturalHeight) {
-        canvas.width = live.naturalWidth;
-        canvas.height = live.naturalHeight;
-      }
-      const stage = byId("zoneStage");
-      const scale = Math.min(stage.clientWidth/canvas.width, stage.clientHeight/canvas.height);
-      canvas.style.width = (scale*canvas.width) + "px";
-      canvas.style.height = (scale*canvas.height) + "px";
-      ctx.drawImage(live, 0, 0);
-      if (points.length) {
-        const color = kind === "D" ? "#ff5047" : "#ffcf38";
-        ctx.strokeStyle = color;
-        ctx.beginPath();
-        points.forEach(([x,y], i) => {
-          if (i === 0) ctx.moveTo(x*canvas.width, y*canvas.height);
-          else ctx.lineTo(x*canvas.width, y*canvas.height);
-        });
-        if (points.length > 2) {
-          ctx.closePath();
-          ctx.fillStyle = color + "40";
-          ctx.fill();
-        }
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = color;
-        for (const [x,y] of points) {
-          ctx.beginPath();
-          ctx.arc(x*canvas.width, y*canvas.height, 4, 0, Math.PI*2);
-          ctx.fill();
-        }
-      }
-    }
-    for (const k of ["D","W"]) {
-      const btn = byId("draw"+k);
-      btn.disabled = !ready || saving || (points.length > 0 && k !== kind);
-      btn.setAttribute("aria-pressed", String(k === kind));
-    }
-    byId("zoneSave").disabled = !ready || saving || points.length < 3;
-    byId("zoneUndo").disabled = saving || !points.length;
-    byId("zoneClose").disabled = saving;
-    canvas.style.cursor = kind ? "crosshair" : "default";
-  }
-  const status = msg => { byId("zoneStatus").textContent = msg; };
-  function open() {
-    dialog.showModal();
-    kind = null;
-    points = [];
-    status("Chọn loại vùng, rồi bấm lên hình để đặt các đỉnh theo thứ tự quanh vùng.");
-    refresh();
-  }
-  opener.onclick = open;
-  opener.onkeydown = e => {
-    if (["Enter"," "].includes(e.key)) { e.preventDefault(); open(); }
-  };
-  function close() {
-    if (!saving && (!points.length || confirm("Bỏ các đỉnh chưa lưu và đóng camera?"))) dialog.close();
-  }
-  byId("zoneClose").onclick = close;
-  dialog.oncancel = e => { e.preventDefault(); close(); };
-  new ResizeObserver(refresh).observe(byId("zoneStage"));
-  live.addEventListener("load", refresh);
-  new MutationObserver(refresh).observe(live, {attributes:true, attributeFilter:["hidden"]});
-  for (const k of ["D","W"]) byId("draw"+k).onclick = () => {
-    kind = k;
-    status("Bấm ít nhất 3 đỉnh theo thứ tự quanh vùng, rồi chọn Lưu vùng.");
-    refresh();
-  };
-  canvas.onclick = e => {
-    if (!kind || saving || canvas.hidden || points.length >= 256) return;
-    const rect = canvas.getBoundingClientRect();
-    points.push([(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height]);
-    status("Đã chọn " + points.length + " đỉnh.");
-    refresh();
-  };
-  byId("zoneUndo").onclick = () => { points.pop(); status("Còn " + points.length + " đỉnh."); refresh(); };
-  byId("zoneSave").onclick = async () => {
-    if (saving || points.length < 3) return;
-    saving = true;
-    refresh();
-    try {
-      const res = await fetch("/api/zones", {method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({kind,points})});
-      const result = await res.json();
-      if (!res.ok || !result.ok) throw Error(result.error || "Lưu vùng thất bại.");
-      status(kind === "D" ? "Đã lưu vùng nguy hiểm." : "Đã lưu vùng cảnh báo.");
-      points = [];
-      kind = null;
-      dialog.close();
-    } catch (e) { status(e.message); }
-    finally { saving = false; refresh(); }
-  };
-})();
-</script>
-
 </body>
 </html>
-

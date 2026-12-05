@@ -25,8 +25,6 @@ from urllib.parse import parse_qs, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "hub"))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "..", "..", "he_thong_bang_tai_wifi"))
-import zone_store
 from sorting_hub import Hub, parse_line, make_line, wilson  # noqa: E402
 
 BIN_S = 10            # do rong moi cot bieu do (giay)
@@ -63,8 +61,6 @@ class State:
         self.estop = None                  # nut dung khan dang bam (tu STAT)
         self.fault_flag = None             # co loi (tu STAT)
         self.last_jam = 0.0
-        self.camera_frame = b""
-        self.camera_time = 0.0
         self.ai_ch = None                  # 'S' / 'D' / None
         self.ai_ts = 0.0
         self.ai_since = 0.0
@@ -186,7 +182,7 @@ class State:
             return "NONE", age
         if age is not None and age > AI_STALE_S:
             return "STALE", age
-        return {"D": "DANGER", "W": "WARNING", "S": "SAFE"}[self.ai_ch], age
+        return ("DANGER" if self.ai_ch == "D" else "SAFE"), age
 
     def _can(self, now):
         esp = bool(self.esp_ts and now - self.esp_ts < ESP_STALE_S)
@@ -305,14 +301,14 @@ class State:
     # ---------- AI (camera) ----------
     def set_ai(self, ch):
         ch = (ch or "").upper()[:1]
-        if ch not in ("S", "W", "D"):
+        if ch not in ("S", "D"):
             return False
         with self.lock:
             now = time.time()
             if ch != self.ai_ch:
                 self.ai_since = now
-                self.log({"D":"danger", "W":"warn", "S":"ok"}[ch],
-                         {"D":"Camera: vùng nguy hiểm", "W":"Camera: vùng cảnh báo", "S":"Camera: vùng an toàn"}[ch])
+                self.log("danger" if ch == "D" else "ok",
+                         "Camera: có người trong vùng nguy hiểm" if ch == "D" else "Camera: vùng an toàn")
             self.ai_ch, self.ai_ts = ch, now
         return True
 
@@ -500,10 +496,6 @@ class Handler(BaseHTTPRequestHandler):
         if u.path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
                 self._send(200, f.read(), "text/html; charset=utf-8")
-        elif u.path == "/camera.jpg":
-            with st.lock:
-                frame = st.camera_frame if time.monotonic() - st.camera_time < AI_STALE_S else b""
-            self._send(200 if frame else 204, frame, "image/jpeg")
         elif u.path == "/api/state":
             self._send(200, json.dumps(st.snapshot()))
         elif u.path == "/api/items":
@@ -543,18 +535,6 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         st = self.state
         n = int(self.headers.get("Content-Length") or 0)
-        if urlparse(self.path).path == "/api/camera" and not 0 <= n <= 512000:
-            self._send(413, "{}")
-            return
-        if urlparse(self.path).path == "/api/zones":
-            if not 0 < n <= 32000:
-                self.close_connection = True
-                self._send(413, "{}")
-                return
-            if self.headers.get_content_type() != "application/json":
-                self.close_connection = True
-                self._send(415, "{}")
-                return
         raw = self.rfile.read(n) if n else b""
         path = urlparse(self.path).path
         if path == "/api/line":
@@ -567,40 +547,9 @@ class Handler(BaseHTTPRequestHandler):
                 if ln.strip():
                     st.feed(ln)
             self._send(200, json.dumps({"ok": True, "cmd": st.take_cmd()}))
-        elif path == "/api/zones":
-            with st.lock:
-                live = st.mode != "sim" and st.camera_frame and time.monotonic() - st.camera_time < AI_STALE_S
-            if not live:
-                self._send(409, json.dumps({"error": "Chờ camera trực tiếp rồi lưu lại."}))
-                return
-            data = self._json(raw)
-            try:
-                kind, points = data.get("kind"), data.get("points")
-                zone_store.validate_polygon(kind, points)
-                zone_store.update_zones(kind, points)
-            except ValueError as exc:
-                self._send(400, json.dumps({"error": str(exc)}))
-                return
-            except OSError:
-                self._send(500, json.dumps({"error": "Không ghi được zones.json."}))
-                return
-            self._send(200, '{"ok":true}')
         elif path == "/api/cmd":
             ok, why = st.command(self._json(raw).get("cmd"))
             self._send(200 if ok else 409, json.dumps({"ok": ok, "reason": why}))
-        elif path == "/api/camera":
-            ch = self.headers.get("X-Camera-State")
-            if ch not in ("S", "W", "D") or (not raw and ch != "D") or (raw and not (raw.startswith(b"\xff\xd8") and raw.endswith(b"\xff\xd9"))):
-                self._send(400, "{}")
-                return
-            with st.lock:
-                if st.mode == "sim":
-                    self._send(409, "{}")
-                    return
-                st.camera_frame = raw
-                st.camera_time = time.monotonic()
-                st.set_ai(ch)
-            self._send(200, "{}")
         elif path == "/api/ai":
             # Chap nhan {"state":"D"} / {"ch":"S"} hoac chuoi tho "D" / "S"
             ch = ""
@@ -635,7 +584,7 @@ def main():
     ap.add_argument("--sim", action="store_true", help="dung bo gia lap (ghi events_sim.csv)")
     ap.add_argument("--serial", metavar="COM", help="cong serial cua ESP32, vi du COM6 hoac /dev/ttyUSB0")
     ap.add_argument("--baud", type=int, default=115200)
-    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--csv", default=None, help="file CSV (mac dinh: events_sim.csv khi --sim, events.csv khi khac)")
     a = ap.parse_args()
     csv_path = a.csv or os.path.join(HERE, "events_sim.csv" if a.sim else "events.csv")
@@ -660,4 +609,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

@@ -97,4 +97,3 @@ def accuracy_report(pairs):
         cm[(t, s)] += 1
     return {"n": n, "correct": correct, "acc": correct / n if n else 0.0,
             "ci95": (lo, hi), "confusion": cm}
-
